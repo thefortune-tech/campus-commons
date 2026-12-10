@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                  String                  @id @default(cuid())
+  fullName            String
+  email               String                  @unique
+  passwordHash        String
+  phone               String?                 @unique
+  bio                 String?
+  profileImageUrl     String?
+  role                UserRole                @default(USER)
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  verifiedAt          DateTime?
+  emailVerifiedAt     DateTime?
+  status              UserStatus              @default(PENDING_VERIFICATION)
+  tokenVersion        Int                     @default(0)
+  verificationCodes   EmailVerificationCode[]
+  passwordResetTokens PasswordResetToken[]
+  reservations        Reservation[]           @relation("ReservationRequester")
+  resources           Resource[]
+  notifications       Notification[]
+}
+
+model EmailVerificationCode {
+  id         String    @id @default(cuid())
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  consumedAt DateTime?
+  userId     String
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model ResourceCategory {
+  id        String     @id @default(cuid())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  resources Resource[]
+}
+
+model Resource {
+  id              String           @id @default(cuid())
+  title           String
+  description     String
+  location        String
+  pricePerDayKobo Int              @default(0)
+  status          ResourceStatus   @default(ACTIVE)
+  ownerId         String
+  categoryId      String
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  verifiedAt      DateTime?
+  reservations    Reservation[]
+  category        ResourceCategory @relation(fields: [categoryId], references: [id])
+  owner           User             @relation(fields: [ownerId], references: [id])
+
+  @@index([ownerId])
+  @@index([categoryId])
+  @@index([status])
+}
+
+model Reservation {
+  id                String            @id @default(cuid())
+  startAt           DateTime
+  endAt             DateTime
+  status            ReservationStatus @default(PENDING)
+  requesterId       String
+  resourceId        String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  verifiedAt        DateTime?
+  handedOverAt      DateTime?
+  receivedAt        DateTime?
+  returnInitiatedAt DateTime?
+  returnConfirmedAt DateTime?
+  payments          Payment[]
+  requester         User              @relation("ReservationRequester", fields: [requesterId], references: [id])
+  resource          Resource          @relation(fields: [resourceId], references: [id])
+  notifications     Notification[]
+
+  @@index([requesterId])
+  @@index([resourceId, startAt, endAt])
+  @@index([status])
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  amountKobo     Int
+  currency       String        @default("NGN")
+  status         PaymentStatus @default(PENDING)
+  providerStatus String?
+  provider       String        @default("NOVAC")
+  providerRef    String        @unique
+  reservationId  String
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  verifiedAt     DateTime?
+  reservation    Reservation   @relation(fields: [reservationId], references: [id])
+
+  @@index([status])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  userId    String
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+enum NotificationType {
+  RESERVATION_REQUEST
+  RESERVATION_APPROVED
+  RESERVATION_REJECTED
+  PAYMENT_SUCCESS
+  PAYMENT_FAILED
+  HANDOVER_CONFIRMED
+  RECEIPT_CONFIRMED
+  RETURN_INITIATED
+  RETURN_CONFIRMED
+  RESERVATION_COMPLETED
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ResourceStatus {
+  ACTIVE
+  INACTIVE
+  UNAVAILABLE
+}
+
+enum ReservationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REFUNDED
+
+  REVERSED
+  ABANDONED
+}
+
+enum UserStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+model Notification {
+  id            String           @id @default(cuid())
+  userId        String
+  reservationId String?
+  type          NotificationType
+  title         String
+  message       String
+  readAt        DateTime?
+  createdAt     DateTime         @default(now())
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reservation Reservation? @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+
+  @@index([userId, readAt, createdAt])
+  @@index([reservationId])
+}
