@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   ForbiddenException,
   Injectable,
   UnauthorizedException,
@@ -75,7 +74,10 @@ export class AuthService {
     });
 
     if (existingUser) {
-      throw new ConflictException('An account with this email already exists.');
+      return {
+        success: true,
+        message: 'If this email is eligible, account verification instructions have been sent.',
+      };
     }
 
     const passwordHash = await bcrypt.hash(dto.password, 12);
@@ -369,6 +371,34 @@ export class AuthService {
     return {
       success: true,
       message: 'You have been logged out successfully.',
+    };
+  }
+
+  async deleteAccount(userId: string, currentPassword: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        fullName: 'Deleted User',
+        email: `deleted-${userId}@deleted.invalid`,
+        phone: null,
+        bio: null,
+        profileImageUrl: null,
+        status: 'SUSPENDED',
+        passwordHash: await bcrypt.hash(randomBytes(32).toString('hex'), 12),
+        tokenVersion: { increment: 1 },
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Your personal profile data has been removed.',
     };
   }
 }
