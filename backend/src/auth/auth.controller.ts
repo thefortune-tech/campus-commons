@@ -3,9 +3,12 @@ import {
   Controller,
   Get,
   Post,
+  Delete,
   Req,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
@@ -17,6 +20,7 @@ import { ResendCodeDto } from './dto/resend-code.dto.js';
 import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { ChangePasswordDto } from './dto/change-password.dto.js';
+import { DeleteAccountDto } from './dto/delete-account.dto.js';
 
 type AuthenticatedRequest = {
   user: {
@@ -47,8 +51,19 @@ export class AuthController {
   }
 
   @Post('login')
-  login(@Body() dto: LoginDto) {
-    return this.authService.login(dto);
+  async login(
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    const result = await this.authService.login(dto);
+    response.cookie('campus_access', result.accessToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      maxAge: 60 * 60 * 1000,
+      path: '/',
+    });
+    return result;
   }
 
   @Post('forgot-password')
@@ -76,8 +91,29 @@ export class AuthController {
 
   @Post('logout')
   @UseGuards(JwtAuthGuard)
-  logout(@Req() request: AuthenticatedRequest) {
+  logout(
+    @Req() request: AuthenticatedRequest,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.clearCookie('campus_access', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      path: '/',
+    });
     return this.authService.logout(request.user.userId);
+  }
+
+  @Delete('account')
+  @UseGuards(JwtAuthGuard)
+  deleteAccount(
+    @Body() dto: DeleteAccountDto,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    return this.authService.deleteAccount(
+      request.user.userId,
+      dto.currentPassword,
+    );
   }
 
   @Get('me')

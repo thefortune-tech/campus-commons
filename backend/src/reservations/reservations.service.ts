@@ -80,31 +80,37 @@ export class ReservationsService {
       throw new BadRequestException("You cannot reserve your own resource.");
     }
 
-    const hasConflict = await this.checkDateConflict(
-      resourceId,
-      startAt,
-      endAt,
-    );
+    const created = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Resource" WHERE "id" = ${resourceId} FOR UPDATE`;
 
-    if (hasConflict) {
-      throw new BadRequestException(
-        "This resource already has a reservation during the selected period.",
-      );
-    }
+      const conflict = await tx.reservation.findFirst({
+        where: {
+          resourceId,
+          status: { in: [ReservationStatus.PENDING, ReservationStatus.APPROVED] },
+          startAt: { lt: endAt },
+          endAt: { gt: startAt },
+        },
+      });
+      if (conflict) {
+        throw new BadRequestException(
+          "This resource already has a reservation during the selected period.",
+        );
+      }
 
-    const created = await this.prisma.reservation.create({
-      data: { requesterId, resourceId, startAt, endAt },
-      include: {
-        resource: {
-          select: {
-            id: true,
-            title: true,
-            location: true,
-            pricePerDayKobo: true,
+      return tx.reservation.create({
+        data: { requesterId, resourceId, startAt, endAt },
+        include: {
+          resource: {
+            select: {
+              id: true,
+              title: true,
+              location: true,
+              pricePerDayKobo: true,
+            },
           },
         },
-      },
-    });
+      });
+    }, { isolationLevel: 'Serializable' });
 
     await this.notifySafely(
       resource.ownerId,
@@ -120,6 +126,7 @@ export class ReservationsService {
   async getMyRequests(userId: string) {
     return this.prisma.reservation.findMany({
       where: { requesterId: userId },
+      take: 50,
       include: {
         resource: {
           select: {
@@ -138,6 +145,7 @@ export class ReservationsService {
       where: {
         resource: { ownerId },
       },
+      take: 50,
       include: {
         requester: {
           select: {

@@ -107,17 +107,6 @@ export class PaymentsService {
       throw new BadRequestException('This resource is no longer available.');
     }
 
-    const existingSuccessfulPayment = await this.prisma.payment.findFirst({
-      where: {
-        reservationId,
-        status: PaymentStatus.SUCCESS,
-      },
-    });
-
-    if (existingSuccessfulPayment) {
-      throw new BadRequestException('This reservation has already been paid for.');
-    }
-
     // Charge by 24-hour rental periods, rounding partial days up.
     const durationMs =
       reservation.endAt.getTime() - reservation.startAt.getTime();
@@ -142,18 +131,34 @@ export class PaymentsService {
 
     const reference = `CC_${randomBytes(16).toString('hex')}`;
 
-    // Create our financial record before calling the external provider.
-    const payment = await this.prisma.payment.create({
-      data: {
-        amountKobo,
-        currency: 'NGN',
-        provider: 'NOVAC',
-        providerRef: reference,
-        reservationId,
-        status: PaymentStatus.PENDING,
-        providerStatus: 'INITIATING',
-      },
-    });
+    // Lock and create the financial record in one serializable transaction.
+    const payment = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Reservation" WHERE "id" = ${reservationId} FOR UPDATE`;
+      const existingPayment = await tx.payment.findFirst({
+        where: {
+          reservationId,
+          status: { in: [PaymentStatus.SUCCESS, PaymentStatus.PENDING] },
+        },
+      });
+      if (existingPayment) {
+        throw new BadRequestException(
+          existingPayment.status === PaymentStatus.SUCCESS
+            ? 'This reservation has already been paid for.'
+            : 'This reservation already has a payment attempt in progress.',
+        );
+      }
+      return tx.payment.create({
+        data: {
+          amountKobo,
+          currency: 'NGN',
+          provider: 'NOVAC',
+          providerRef: reference,
+          reservationId,
+          status: PaymentStatus.PENDING,
+          providerStatus: 'INITIATING',
+        },
+      });
+    }, { isolationLevel: 'Serializable' });
 
     const fullName = reservation.requester.fullName.trim().split(/\s+/);
     const firstName = fullName[0] || 'Campus';
@@ -324,6 +329,7 @@ export class PaymentsService {
           requesterId: userId,
         },
       },
+      take: 50,
       include: {
         reservation: {
           include: {

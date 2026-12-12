@@ -72,23 +72,24 @@ A successful verified payment is required before handover confirmation.
 
 | Layer | Technology |
 |---|---|
-| Backend framework | NestJS 12 |
-| Language | TypeScript |
-| Runtime | Node.js |
+| Core API | Go (`api-go/`) |
+| Existing payments and supporting API | NestJS 12 (`backend/`) |
+| Languages | Go, TypeScript |
+| Runtimes | Go, Node.js |
 | Database | PostgreSQL |
 | Database ORM | Prisma 7 |
 | Database hosting | Neon |
-| Authentication | JWT, Passport |
-| Password hashing | bcryptjs |
+| Authentication | JWT; Passport in NestJS |
+| Password hashing | bcryptjs in NestJS; bcrypt in Go |
 | Validation | class-validator, class-transformer |
-| Email delivery | Nodemailer, Gmail SMTP |
+| Email delivery | Nodemailer in NestJS; `net/smtp` in Go |
 | Payment gateway | Novac |
 | Security middleware | Helmet |
-| Testing | Vitest, Supertest |
+| Testing | Go testing, Vitest, Supertest |
 
 ## Architecture
 
-The backend follows a modular NestJS architecture. Each major business capability is organised into its own module.
+The existing NestJS backend follows a modular architecture. Each major business capability is organised into its own module.
 
 ```text
 backend/
@@ -121,11 +122,38 @@ backend/
 - **Notifications:** In-app notifications and read status.
 - **Prisma:** Database access and lifecycle management.
 
+The Go API owns authentication, resource discovery and listing, and reservation requests and decisions. It shares the existing PostgreSQL/Prisma schema and JWT secret. The NestJS service remains available for Novac payments and other workflows not yet moved to Go.
+
+## Go API
+
+The Go API uses the PostgreSQL database and tables defined by the existing Prisma migrations. Keep `JWT_SECRET` identical in the Go and NestJS environment files so tokens are compatible.
+
+### Start the Go API
+
+Apply the existing database migrations first, as described below. Configure the Go API:
+
+```bash
+cd api-go
+cp .env.example .env
+```
+
+Set `DATABASE_URL` to the same pooled PostgreSQL connection used by the NestJS backend. Set `JWT_SECRET` to the same secret used by NestJS. Account registration also requires the SMTP settings; verification codes are sent by email.
+
+```bash
+go run .
+```
+
+The Go API listens on `http://localhost:5001/api/v1`; its health check is `/api/v1/health`.
+
 ## API Reference
 
-All API endpoints use the `/api/v1` prefix.
+All API endpoints use the `/api/v1` prefix. The Go API serves authentication and core resource/reservation flows; the NestJS API continues to serve payments and supporting workflows.
 
-Base URL during local development:
+Go API base URL during local development:
+
+`http://localhost:5001/api/v1`
+
+Existing NestJS API base URL:
 
 `http://localhost:5000/api/v1`
 
@@ -283,7 +311,7 @@ npx prisma generate
 npm run start:dev
 ```
 
-The API runs on:
+The NestJS API runs on:
 
 `http://localhost:5000/api/v1`
 
@@ -362,9 +390,9 @@ The project has been manually exercised through two-account reservation and paym
 
 ## Project Status
 
-Campus Commons is under active development as a campus resource-sharing and reservation solution.
+Campus Commons is under active development as a campus resource-sharing and reservation API. The Go API handles core discovery, authentication, listing and reservation flows.
 
-Core backend modules have been implemented and manually tested. Deployment, production configuration, frontend integration and additional end-to-end validation are part of the release process.
+The existing NestJS API remains in place for payments and workflows not yet moved to Go. Production deployment and end-to-end validation against a configured database remain outstanding.
 
 ## Contributors
 
