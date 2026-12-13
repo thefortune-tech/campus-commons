@@ -1,0 +1,126 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import "tailwindcss";
+
+/* Make `dark:` classes follow the .dark class on <html>, not the OS setting */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "DM Sans", sans-serif;
+  --font-display: "Manrope", sans-serif;
+  --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
+  --color-brand-solid: var(--brand-solid);
+  --color-brand-solid-hover: var(--brand-solid-hover);
+  --color-brand-light: var(--brand-light);
+  --color-surface: var(--surface);
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+  --color-paper: var(--paper);
+  --color-stone: var(--stone);
+  --color-slate: var(--slate);
+}
+
+:root {
+  color-scheme: light;
+  font-family: "DM Sans", sans-serif;
+
+  --brand: #C65D43;
+  --brand-dark: #A94732;
+  --brand-light: #F4E6E0;
+  --brand-solid: #252D39;
+  --brand-solid-hover: #384454;
+
+  --surface: #F8F7F3;
+  --page: #EDEAE2;
+  --paper: #F8F7F3;
+  --stone: #E5E0D6;
+  --ink: #111111;
+  --muted: #4B4F55;
+  --border: #DCD7CD;
+  --accent: #E16B4A;
+  --slate: #718397;
+  --grid-line: rgba(37, 45, 57, 0.045);
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --brand: #E58A70;
+  --brand-dark: #F0A18A;
+  --brand-light: #3B302F;
+  --brand-solid: #252D39;
+  --brand-solid-hover: #384454;
+
+  --surface: #202731;
+  --page: #171D26;
+  --paper: #252D39;
+  --stone: #303844;
+  --ink: #F0EEE8;
+  --muted: #A6ABB3;
+  --border: #38414D;
+  --accent: #E58A70;
+  --slate: #9BAEC1;
+  --grid-line: rgba(240, 238, 232, 0.035);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  background: var(--page);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background-color: var(--page);
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: 36px 36px;
+  background-position: -1px -1px;
+  color: var(--ink);
+  font-family: "DM Sans", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+h1, h2, h3, h4 {
+  font-family: "Manrope", sans-serif;
+}
+
+button, input, textarea, select {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+::selection {
+  background: var(--accent);
+  color: white;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
