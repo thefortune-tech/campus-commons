@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+﻿import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, GraduationCap, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { toast } from "sonner";
@@ -8,12 +8,14 @@ import {
   updateProfile,
 } from "firebase/auth";
 import { auth } from "../../lib/firebase";
+import { useAuth } from "../../contexts/auth-context";
 import { getApiErrorMessage } from "../../lib/api-error";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 import { AuthLoadingOverlay } from "../../components/shared/auth-loading-overlay";
 
 export function RegisterPage() {
   const navigate = useNavigate();
+  const { loginWithGoogle } = useAuth();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -57,6 +59,19 @@ export function RegisterPage() {
     }
   }
 
+  async function handleGoogleSignUp() {
+    setIsSubmitting(true);
+
+    try {
+      await loginWithGoogle();
+      toast.success("Welcome to Campus Commons!");
+      navigate("/", { replace: true });
+    } catch (error) {
+      toast.error(getApiErrorMessage(error, "Google sign-up failed."));
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
   return (
     <>
       <div inert={isSubmitting} aria-busy={isSubmitting} className="min-h-screen bg-page text-ink">
@@ -108,6 +123,25 @@ export function RegisterPage() {
               Join your campus community. It only takes a moment.
             </p>
 
+            <div className="my-6 flex items-center gap-4">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+                Or sign up with
+              </span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleSignUp}
+              disabled={isSubmitting}
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-page px-5 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-sm font-bold text-[#4285F4]">
+                G
+              </span>
+              Continue with Google
+            </button>
             <form onSubmit={handleSubmit} className="mt-8 space-y-5">
               <div>
                 <label htmlFor="fullName" className="mb-2 block text-sm font-semibold">Full name</label>
@@ -167,7 +201,8 @@ export function RegisterPage() {
         </section>
       </main>
       </div>
-      {isSubmitting && <AuthLoadingOverlay message="Please wait, creating your account..." />}
+      {isSubmitting && <AuthLoadingOverlay message="Please wait, setting up your account..." />}
     </>
   );
 }
+
