@@ -32,7 +32,11 @@ export class JwtAuthGuard implements CanActivate {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization = request.headers.authorization;
     const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
-
+    console.log('[AUTH DIAGNOSTIC]', {
+  authorizationPresent: Boolean(authorization),
+  authorizationScheme: authorization?.split(/\s+/)[0] ?? null,
+  tokenPresent: Boolean(token),
+});
     if (!token) {
       throw new UnauthorizedException('Authentication is required.');
     }
