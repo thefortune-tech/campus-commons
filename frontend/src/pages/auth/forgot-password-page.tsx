@@ -2,8 +2,8 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight, GraduationCap, Mail } from "lucide-react";
 import { toast } from "sonner";
-import { forgotPassword } from "../../features/auth/api/auth.api";
-import { getApiErrorMessage } from "../../lib/api-error";
+import { sendPasswordResetEmail } from "firebase/auth";
+import { auth } from "../../lib/firebase";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 
 export function ForgotPasswordPage() {
@@ -16,11 +16,11 @@ export function ForgotPasswordPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await forgotPassword(email.trim().toLowerCase());
+      await sendPasswordResetEmail(auth, email.trim().toLowerCase());
       setSubmitted(true);
-      toast.success(response.message);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "We couldn't process your request."));
+      toast.success("Password reset link sent. Check your inbox.");
+    } catch {
+      toast.error("We couldn't send the reset link. Check the email address and try again.");
     } finally {
       setIsSubmitting(false);
     }

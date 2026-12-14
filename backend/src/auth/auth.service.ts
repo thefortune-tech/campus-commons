@@ -5,6 +5,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { FirebaseAdminService } from './firebase/firebase-admin.service.js';
 import { JwtService } from '@nestjs/jwt';
 import {
   randomInt,
@@ -27,8 +28,98 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly emailService: EmailService,
     private readonly config: ConfigService,
+    private readonly firebaseAdmin: FirebaseAdminService,
   ) {}
 
+
+  async createFirebaseSession(token: string, suppliedName?: string) {
+    const decoded = await this.firebaseAdmin.verifyIdToken(token);
+
+    if (!decoded.uid || !decoded.email || decoded.email_verified !== true) {
+      throw new UnauthorizedException('A verified email address is required.');
+    }
+
+    const email = decoded.email.trim().toLowerCase();
+
+    const linkedUser = await this.prisma.user.findUnique({
+      where: { firebaseUid: decoded.uid },
+    });
+
+    if (linkedUser) {
+      if (linkedUser.email.toLowerCase() !== email) {
+        throw new ConflictException('This Firebase account is linked to a different email.');
+      }
+
+      if (linkedUser.status === 'SUSPENDED') {
+        throw new ForbiddenException('This account has been suspended.');
+      }
+
+      if (linkedUser.status !== 'ACTIVE') {
+        throw new ForbiddenException('This account is not active.');
+      }
+
+      return {
+        success: true,
+        user: {
+          id: linkedUser.id,
+          fullName: linkedUser.fullName,
+          email: linkedUser.email,
+          role: linkedUser.role,
+        },
+      };
+    }
+
+    const existingUser = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    if (existingUser?.firebaseUid) {
+      throw new ConflictException('This email is linked to another Firebase account.');
+    }
+
+    if (existingUser?.status === 'SUSPENDED') {
+      throw new ForbiddenException('This account has been suspended.');
+    }
+
+    const fullName =
+      suppliedName?.trim() ||
+      decoded.name?.trim() ||
+      email.split('@')[0];
+
+    const now = new Date();
+
+    const user = existingUser
+      ? await this.prisma.user.update({
+          where: { id: existingUser.id },
+          data: {
+            firebaseUid: decoded.uid,
+            status: 'ACTIVE',
+            emailVerifiedAt: existingUser.emailVerifiedAt ?? now,
+            verifiedAt: existingUser.verifiedAt ?? now,
+          },
+        })
+      : await this.prisma.user.create({
+          data: {
+            fullName,
+            email,
+            firebaseUid: decoded.uid,
+            passwordHash: null,
+            status: 'ACTIVE',
+            emailVerifiedAt: now,
+            verifiedAt: now,
+          },
+        });
+
+    return {
+      success: true,
+      user: {
+        id: user.id,
+        fullName: user.fullName,
+        email: user.email,
+        role: user.role,
+      },
+    };
+  }
   private hashCode(userId: string, code: string): string {
     const secret = this.config.getOrThrow<string>('JWT_SECRET');
 
@@ -200,7 +291,7 @@ export class AuthService {
       where: { email },
     });
 
-    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
+    if (!user || !user.passwordHash || !(await bcrypt.compare(dto.password, user.passwordHash))) {
       throw new UnauthorizedException('Invalid email or password.');
     }
 
@@ -340,7 +431,7 @@ export class AuthService {
       where: { id: userId },
     });
 
-    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+    if (!user || !user.passwordHash || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new UnauthorizedException('Current password is incorrect.');
     }
 

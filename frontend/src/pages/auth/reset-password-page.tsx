@@ -2,14 +2,14 @@ import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, GraduationCap, LockKeyhole } from "lucide-react";
 import { toast } from "sonner";
-import { resetPassword } from "../../features/auth/api/auth.api";
-import { getApiErrorMessage } from "../../lib/api-error";
+import { confirmPasswordReset } from "firebase/auth";
+import { auth } from "../../lib/firebase";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token") ?? "";
+  const token = searchParams.get("oobCode") ?? "";
 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -37,11 +37,11 @@ export function ResetPasswordPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await resetPassword({ token, newPassword });
-      toast.success(response.message);
+      await confirmPasswordReset(auth, token, newPassword);
+      toast.success("Your password has been updated. Sign in with your new password.");
       navigate("/login", { replace: true });
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "We couldn't reset your password."));
+    } catch {
+      toast.error("This reset link is invalid or expired. Request a new one.");
     } finally {
       setIsSubmitting(false);
     }

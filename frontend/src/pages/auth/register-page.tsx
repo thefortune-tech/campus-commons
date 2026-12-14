@@ -1,8 +1,13 @@
-﻿import { useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, GraduationCap, LockKeyhole, Mail, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { register } from "../../features/auth/api/auth.api";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  updateProfile,
+} from "firebase/auth";
+import { auth } from "../../lib/firebase";
 import { getApiErrorMessage } from "../../lib/api-error";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 import { AuthLoadingOverlay } from "../../components/shared/auth-loading-overlay";
@@ -31,13 +36,19 @@ export function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const response = await register({
-        fullName: fullName.trim(),
-        email: email.trim().toLowerCase(),
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        email.trim().toLowerCase(),
         password,
+      );
+
+      await updateProfile(credential.user, {
+        displayName: fullName.trim(),
       });
 
-      toast.success(response.message);
+      await sendEmailVerification(credential.user);
+
+      toast.success("Verification link sent. Check your email inbox.");
       navigate(`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
     } catch (error) {
       toast.error(getApiErrorMessage(error, "We couldn't create your account."));

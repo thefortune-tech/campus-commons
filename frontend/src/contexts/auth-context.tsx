@@ -7,26 +7,52 @@ import {
   type ReactNode,
 } from "react";
 import {
-  getCurrentUser,
-  login as loginRequest,
-  logoutRequest,
-} from "../features/auth/api/auth.api";
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  type User as FirebaseUser,
+} from "firebase/auth";
+
+import { auth } from "../lib/firebase";
+import { createFirebaseSession } from "../features/auth/api/auth.api";
 import type {
   AuthUser,
   LoginPayload,
 } from "../features/auth/types/auth.types";
-
-const TOKEN_KEY = "campus_commons_token";
 
 interface AuthContextValue {
   user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (payload: LoginPayload) => Promise<void>;
+  loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+async function establishSession(firebaseUser: FirebaseUser): Promise<AuthUser> {
+  await firebaseUser.reload();
+
+  const currentUser = auth.currentUser ?? firebaseUser;
+
+  if (!currentUser.emailVerified) {
+    throw new Error(
+      "Please verify your email address before signing in. Check your inbox for the verification link.",
+    );
+  }
+
+  const token = await currentUser.getIdToken();
+
+  const response = await createFirebaseSession(
+    token,
+    currentUser.displayName ?? undefined,
+  );
+
+  return response.user;
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -34,51 +60,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let authStateVersion = 0;
 
-    async function restoreSession() {
-      const token = localStorage.getItem(TOKEN_KEY);
+    const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
+      const version = ++authStateVersion;
 
-      if (!token) {
-        if (active) setIsLoading(false);
-        return;
-      }
+      void (async () => {
+        try {
+          if (!firebaseUser) {
+            if (active && version === authStateVersion) {
+              setUser(null);
+            }
+            return;
+          }
 
-      try {
-        const currentUser = await getCurrentUser();
+          const currentUser = await establishSession(firebaseUser);
 
-        if (active) setUser(currentUser);
-      } catch {
-        localStorage.removeItem(TOKEN_KEY);
-
-        if (active) setUser(null);
-      } finally {
-        if (active) setIsLoading(false);
-      }
-    }
-
-    void restoreSession();
+          if (active && version === authStateVersion) {
+            setUser(currentUser);
+          }
+        } catch {
+          if (active && version === authStateVersion) {
+            setUser(null);
+          }
+        } finally {
+          if (active && version === authStateVersion) {
+            setIsLoading(false);
+          }
+        }
+      })();
+    });
 
     return () => {
       active = false;
+      unsubscribe();
     };
   }, []);
 
   const login = useCallback(async (payload: LoginPayload) => {
-    const response = await loginRequest(payload);
+    const credential = await signInWithEmailAndPassword(
+      auth,
+      payload.email,
+      payload.password,
+    );
 
-    localStorage.setItem(TOKEN_KEY, response.accessToken);
-    setUser(response.user);
+    const authenticatedUser = await establishSession(credential.user);
+    setUser(authenticatedUser);
+  }, []);
+
+  const loginWithGoogle = useCallback(async () => {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+
+    const credential = await signInWithPopup(auth, provider);
+    const authenticatedUser = await establishSession(credential.user);
+
+    setUser(authenticatedUser);
   }, []);
 
   const logout = useCallback(async () => {
-    try {
-      if (localStorage.getItem(TOKEN_KEY)) {
-        await logoutRequest();
-      }
-    } finally {
-      localStorage.removeItem(TOKEN_KEY);
-      setUser(null);
-    }
+    await signOut(auth);
+    setUser(null);
   }, []);
 
   return (
@@ -88,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAuthenticated: Boolean(user),
         isLoading,
         login,
+        loginWithGoogle,
         logout,
       }}
     >

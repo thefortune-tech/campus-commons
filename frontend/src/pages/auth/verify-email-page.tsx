@@ -1,57 +1,68 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, GraduationCap, MailCheck } from "lucide-react";
 import { toast } from "sonner";
-import { resendVerificationCode, verifyEmail } from "../../features/auth/api/auth.api";
-import { getApiErrorMessage } from "../../lib/api-error";
+import { auth } from "../../lib/firebase";
+import { sendEmailVerification } from "firebase/auth";
 import { ThemeToggle } from "../../components/ui/theme-toggle";
 
 export function VerifyEmailPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [email, setEmail] = useState(searchParams.get("email") ?? "");
-  const [code, setCode] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [isResending, setIsResending] = useState(false);
 
-  async function handleVerify(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function handleVerify() {
+    const currentUser = auth.currentUser;
 
-    if (!/^\d{6}$/.test(code)) {
-      toast.error("Enter the six-digit verification code.");
+    if (!currentUser) {
+      toast.error("Sign in again to check your verification status.");
+      navigate("/login");
       return;
     }
 
     setIsVerifying(true);
 
     try {
-      const response = await verifyEmail({
-        email: email.trim().toLowerCase(),
-        code,
-      });
+      await currentUser.reload();
 
-      toast.success(response.message);
+      if (!auth.currentUser?.emailVerified) {
+        toast.error("Your email is not verified yet. Open the link in your inbox first.");
+        return;
+      }
+
+      toast.success("Email verified successfully. Sign in to continue.");
+      await auth.signOut();
       navigate("/login", { replace: true });
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "We couldn't verify your email."));
+    } catch {
+      toast.error("We couldn't check your verification status. Try again.");
     } finally {
       setIsVerifying(false);
     }
   }
 
   async function handleResend() {
-    if (!email.trim()) {
-      toast.error("Enter the email address you registered with.");
+    const currentUser = auth.currentUser;
+
+    if (!currentUser) {
+      toast.error("Sign in again to request another verification link.");
+      navigate("/login");
+      return;
+    }
+
+    if (currentUser.email?.toLowerCase() !== email.trim().toLowerCase()) {
+      toast.error("This email does not match the account currently signed in.");
       return;
     }
 
     setIsResending(true);
 
     try {
-      const response = await resendVerificationCode(email.trim().toLowerCase());
-      toast.success(response.message);
-    } catch (error) {
-      toast.error(getApiErrorMessage(error, "We couldn't resend the code."));
+      await sendEmailVerification(currentUser);
+      toast.success("A new verification link has been sent.");
+    } catch {
+      toast.error("We couldn't resend the verification link. Try again shortly.");
     } finally {
       setIsResending(false);
     }
@@ -84,41 +95,46 @@ export function VerifyEmailPage() {
             Check your inbox
           </h1>
           <p className="mt-3 text-sm leading-6 text-muted">
-            We sent a six-digit verification code to your email address.
-            Enter it below to activate your account.
+            We sent a verification link to your email address. Open the link
+            in your inbox to verify your account, then return here.
           </p>
 
-          <form onSubmit={handleVerify} className="mt-8 space-y-5">
+          <div className="mt-8 space-y-5">
             <div>
-              <label htmlFor="verificationEmail" className="mb-2 block text-sm font-semibold">Email address</label>
-              <input id="verificationEmail" type="email" required value={email}
+              <label htmlFor="verificationEmail" className="mb-2 block text-sm font-semibold">
+                Email address
+              </label>
+              <input
+                id="verificationEmail"
+                type="email"
+                required
+                value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@example.com"
-                className="w-full rounded-xl border border-border bg-page px-4 py-3.5 text-sm outline-none focus:border-brand" />
+                className="w-full rounded-xl border border-border bg-page px-4 py-3.5 text-sm outline-none focus:border-brand"
+              />
             </div>
 
-            <div>
-              <label htmlFor="verificationCode" className="mb-2 block text-sm font-semibold">Verification code</label>
-              <input id="verificationCode" required inputMode="numeric"
-                autoComplete="one-time-code" maxLength={6} value={code}
-                onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-                placeholder="000000"
-                className="w-full rounded-xl border border-border bg-page px-4 py-4 text-center font-display text-2xl font-bold tracking-[0.45em] outline-none focus:border-brand" />
-              <p className="mt-2 text-xs text-muted">Enter the six-digit code sent to your inbox.</p>
-            </div>
-
-            <button type="submit" disabled={isVerifying || code.length !== 6}
-              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-solid px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60">
-              {isVerifying ? "Verifying..." : "Verify email"}
+            <button
+              type="button"
+              onClick={handleVerify}
+              disabled={isVerifying}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-solid px-5 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-brand-solid-hover disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isVerifying ? "Checking..." : "I've verified my email"}
               {!isVerifying && <ArrowRight size={17} />}
             </button>
-          </form>
+          </div>
 
           <div className="mt-6 border-t border-border pt-5 text-center">
-            <p className="text-sm text-muted">Didn't receive a code?</p>
-            <button type="button" onClick={handleResend} disabled={isResending}
-              className="mt-2 text-sm font-bold text-brand hover:underline disabled:opacity-60">
-              {isResending ? "Sending..." : "Resend verification code"}
+            <p className="text-sm text-muted">Didn't receive the email?</p>
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={isResending}
+              className="mt-2 text-sm font-bold text-brand hover:underline disabled:opacity-60"
+            >
+              {isResending ? "Sending..." : "Resend verification link"}
             </button>
           </div>
 

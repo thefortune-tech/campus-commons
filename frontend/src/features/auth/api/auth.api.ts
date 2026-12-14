@@ -79,3 +79,23 @@ export async function logoutRequest() {
   const response = await api.post<AuthMessageResponse>("/auth/logout");
   return response.data;
 }
+
+export async function createFirebaseSession(
+  token: string,
+  fullName?: string,
+) {
+  const response = await api.post<{
+    success: boolean;
+    user: import("../types/auth.types").AuthUser;
+  }>(
+    "/auth/firebase",
+    { fullName },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  return response.data;
+}

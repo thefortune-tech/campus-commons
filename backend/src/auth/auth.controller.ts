@@ -1,5 +1,7 @@
 import {
   Body,
+  Headers,
+  UnauthorizedException,
   Controller,
   Get,
   Post,
@@ -31,6 +33,19 @@ type AuthenticatedRequest = {
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @Post('firebase')
+  firebaseSession(
+    @Headers('authorization') authorization: string | undefined,
+    @Body('fullName') fullName?: string,
+  ) {
+    const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
+
+    if (!token) {
+      throw new UnauthorizedException('Firebase session token is required.');
+    }
+
+    return this.authService.createFirebaseSession(token, fullName);
+  }
   @Post('register')
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
