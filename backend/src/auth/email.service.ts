@@ -3,37 +3,27 @@
   InternalServerErrorException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
 
 @Injectable()
 export class EmailService {
-  private readonly transporter: ReturnType<typeof nodemailer.createTransport>;
+  private readonly resend: Resend;
   private readonly sender: string;
 
   constructor(private readonly config: ConfigService) {
-    const host = this.config.getOrThrow<string>('SMTP_HOST');
-    const port = Number(this.config.getOrThrow<string>('SMTP_PORT'));
-    const user = this.config.getOrThrow<string>('SMTP_USER');
-    const password = this.config
-      .getOrThrow<string>('SMTP_APP_PASSWORD')
-      .replace(/\s/g, '');
+    this.resend = new Resend(
+      this.config.getOrThrow<string>('RESEND_API_KEY'),
+    );
 
-    this.sender = this.config.getOrThrow<string>('EMAIL_FROM');
-
-    this.transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: {
-        user,
-        pass: password,
-      },
-    });
+    this.sender = this.config.get<string>(
+      'EMAIL_FROM',
+      'Campus Commons <onboarding@resend.dev>',
+    );
   }
 
   async sendVerificationCode(email: string, code: string): Promise<void> {
     try {
-      await this.transporter.sendMail({
+      const { error } = await this.resend.emails.send({
         from: this.sender,
         to: email,
         subject: 'Verify your Campus Commons account',
@@ -47,8 +37,13 @@ export class EmailService {
           </div>
         `,
       });
+
+      if (error) {
+        console.error('Resend verification email error:', error);
+        throw new Error(error.message);
+      }
     } catch (error) {
-      console.error('Gmail verification email error:', error);
+      console.error('Verification email delivery failed:', error);
       throw new InternalServerErrorException(
         'Unable to send verification email.',
       );
@@ -60,7 +55,7 @@ export class EmailService {
     resetUrl: string,
   ): Promise<void> {
     try {
-      await this.transporter.sendMail({
+      const { error } = await this.resend.emails.send({
         from: this.sender,
         to: email,
         subject: 'Reset your Campus Commons password',
@@ -79,12 +74,16 @@ export class EmailService {
           </div>
         `,
       });
+
+      if (error) {
+        console.error('Resend password reset email error:', error);
+        throw new Error(error.message);
+      }
     } catch (error) {
-      console.error('Gmail password reset email error:', error);
+      console.error('Password reset email delivery failed:', error);
       throw new InternalServerErrorException(
         'Unable to send password reset email.',
       );
     }
   }
 }
-
