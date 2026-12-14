@@ -123,25 +123,6 @@ export function RegisterPage() {
               Join your campus community. It only takes a moment.
             </p>
 
-            <div className="my-6 flex items-center gap-4">
-              <div className="h-px flex-1 bg-border" />
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted">
-                Or sign up with
-              </span>
-              <div className="h-px flex-1 bg-border" />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleGoogleSignUp}
-              disabled={isSubmitting}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-page px-5 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-sm font-bold text-[#4285F4]">
-                G
-              </span>
-              Continue with Google
-            </button>
             <form onSubmit={handleSubmit} className="mt-8 space-y-5">
               <div>
                 <label htmlFor="fullName" className="mb-2 block text-sm font-semibold">Full name</label>
@@ -190,7 +171,26 @@ export function RegisterPage() {
               </button>
             </form>
 
-            <p className="mt-7 text-center text-sm text-muted">
+                        <div className="my-6 flex items-center gap-4">
+              <div className="h-px flex-1 bg-border" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted">
+                Or sign up with
+              </span>
+              <div className="h-px flex-1 bg-border" />
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGoogleSignUp}
+              disabled={isSubmitting}
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-border bg-page px-5 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-surface disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-sm font-bold text-[#4285F4]">
+                G
+              </span>
+              Continue with Google
+            </button>
+<p className="mt-7 text-center text-sm text-muted">
               Already have an account?{" "}
               <Link to="/login" className="font-bold text-brand hover:underline">Sign in</Link>
             </p>
@@ -205,4 +205,6 @@ export function RegisterPage() {
     </>
   );
 }
+
+
 
