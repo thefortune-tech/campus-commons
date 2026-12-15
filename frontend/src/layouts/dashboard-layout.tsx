@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { LogOut, MoreHorizontal, X } from "lucide-react";
+import { LogOut, Menu, X } from "lucide-react";
 import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -61,7 +61,7 @@ export function DashboardLayout() {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { data: unreadCount = 0 } = useUnreadNotificationCount();
-  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [showMobileMenu, setShowMobileMenu] = useState(false);
 
   async function handleLogout() {
     try {
@@ -131,6 +131,15 @@ export function DashboardLayout() {
 
       <div className="lg:pl-64">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-surface px-4 sm:px-7 lg:h-[72px] lg:px-9">
+          <button
+            type="button"
+            onClick={() => setShowMobileMenu(true)}
+            aria-label="Open navigation menu"
+            aria-expanded={showMobileMenu}
+            className="mr-3 rounded-xl border border-border p-2.5 text-muted transition-colors hover:bg-page hover:text-brand lg:hidden"
+          >
+            <Menu size={20} />
+          </button>
           <div>
             <p className="text-xs text-muted">Campus Commons</p>
             <h1 className="max-w-[150px] truncate text-sm font-bold text-ink sm:max-w-none sm:text-base">
@@ -179,95 +188,124 @@ export function DashboardLayout() {
         </main>
       </div>
 
-      <div className="lg:hidden">
-        {showMoreMenu && (
-          <div className="fixed inset-x-3 bottom-[5.5rem] z-50 rounded-2xl border border-border bg-surface p-3 shadow-xl">
-            <div className="mb-3 flex items-center justify-between px-1">
-              <p className="text-sm font-semibold text-ink">More options</p>
-              <button
-                type="button"
-                onClick={() => setShowMoreMenu(false)}
-                aria-label="Close menu"
-                className="rounded-lg p-1.5 text-muted hover:bg-page"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      <div
+        className={`fixed inset-0 z-50 lg:hidden ${
+          showMobileMenu ? "visible" : "invisible"
+        }`}
+        aria-hidden={!showMobileMenu}
+      >
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setShowMobileMenu(false)}
+          className={`absolute inset-0 bg-black/40 transition-opacity duration-300 ${
+            showMobileMenu ? "opacity-100" : "opacity-0"
+          }`}
+        />
 
-            <div className="grid grid-cols-2 gap-2">
-              {[navigation[2], navigation[4], accountNavigation[0], accountNavigation[2]].map((item) => {
-                const Icon = item.icon;
+        <aside
+          className={`absolute inset-y-0 left-0 flex w-[min(18rem,85vw)] flex-col border-r border-border bg-surface px-5 py-6 shadow-2xl transition-transform duration-300 ease-in-out ${
+            showMobileMenu ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="mb-10 flex items-center justify-between">
+            <Link
+              to="/"
+              onClick={() => setShowMobileMenu(false)}
+              className="flex items-center gap-3"
+            >
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-solid text-white">
+                <GraduationCap size={23} />
+              </span>
+              <span className="text-lg font-bold tracking-tight text-ink">
+                Campus<span className="text-brand">Commons</span>
+              </span>
+            </Link>
 
-                return (
-                  <NavLink
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => setShowMoreMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 rounded-xl border border-border p-3 text-sm font-medium transition-colors ${
-                        isActive
-                          ? "bg-brand-light text-brand"
-                          : "text-muted hover:bg-page hover:text-ink"
-                      }`
-                    }
-                  >
-                    <Icon size={19} />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              })}
-            </div>
+            <button
+              type="button"
+              onClick={() => setShowMobileMenu(false)}
+              aria-label="Close navigation menu"
+              className="rounded-xl p-2 text-muted transition-colors hover:bg-page hover:text-ink"
+            >
+              <X size={20} />
+            </button>
           </div>
-        )}
 
-        <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-1 overflow-x-auto overscroll-x-contain border-t border-border bg-surface/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.04)] backdrop-blur-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {[
-            navigation[0],
-            navigation[1],
-            navigation[3],
-            accountNavigation[1],
-          ].map((item) => {
-            const Icon = item.icon;
+          <p className="mb-3 px-3 text-[11px] font-semibold uppercase tracking-widest text-muted">
+            Workspace
+          </p>
 
-            return (
-              <NavLink
-                key={item.path}
-                to={item.path}
-                end={item.path === "/"}
-                className={({ isActive }) =>
-                  `flex min-h-12 min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition-colors ${
-                    isActive ? "text-brand" : "text-muted"
-                  }`
-                }
-              >
-                <Icon size={20} />
-                {item.label === "Explore resources"
-                  ? "Explore"
-                  : item.label === "Reservations"
-                    ? "Bookings"
-                    : item.label === "My profile"
-                      ? "Profile"
-                      : "Home"}
-              </NavLink>
-            );
-          })}
+          <nav className="flex flex-col gap-1">
+            {navigation.map((item) => {
+              const Icon = item.icon;
 
-          <button
-            type="button"
-            onClick={() => setShowMoreMenu((previous) => !previous)}
-            aria-expanded={showMoreMenu}
-            aria-label="More navigation options"
-            className={`flex min-h-12 min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition-colors ${
-              showMoreMenu ||
-              ["/payments", "/listings", "/notifications", "/settings"].includes(location.pathname)
-                ? "text-brand"
-                : "text-muted"
-            }`}
-          >
-            {showMoreMenu ? <X size={20} /> : <MoreHorizontal size={20} />}
-            More
-          </button>
-        </nav>
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  end={item.path === "/"}
+                  onClick={() => setShowMobileMenu(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-brand-light text-brand"
+                        : "text-muted hover:bg-page hover:text-ink"
+                    }`
+                  }
+                >
+                  <Icon size={19} strokeWidth={1.8} />
+                  {item.label}
+                </NavLink>
+              );
+            })}
+          </nav>
+
+          <p className="mb-3 mt-9 px-3 text-[11px] font-semibold uppercase tracking-widest text-muted">
+            Account
+          </p>
+
+          <nav className="flex flex-col gap-1">
+            {accountNavigation.map((item) => {
+              const Icon = item.icon;
+
+              return (
+                <NavLink
+                  key={item.path}
+                  to={item.path}
+                  onClick={() => setShowMobileMenu(false)}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition-colors ${
+                      isActive
+                        ? "bg-brand-light text-brand"
+                        : "text-muted hover:bg-page hover:text-ink"
+                    }`
+                  }
+                >
+                  <Icon size={19} strokeWidth={1.8} />
+                  {item.label}
+                </NavLink>
+              );
+            })}
+          </nav>
+
+          <div className="mt-auto rounded-2xl bg-brand-light p-4">
+            <p className="text-sm font-semibold text-brand">
+              Have something to share?
+            </p>
+            <p className="mt-1 text-xs leading-5 text-muted">
+              List your unused resources and make them useful to someone else.
+            </p>
+            <Link
+              to="/listings"
+              onClick={() => setShowMobileMenu(false)}
+              className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-brand-solid px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-solid-hover"
+            >
+              <Plus size={15} />
+              Add a resource
+            </Link>
+          </div>
+        </aside>
       </div>
     </div>
   );
