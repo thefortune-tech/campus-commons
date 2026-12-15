@@ -98,6 +98,9 @@ export function VerifyEmailPage() {
             We sent a verification link to your email address. Open the link
             in your inbox to verify your account, then return here.
           </p>
+          <p className="mt-2 text-xs leading-5 text-muted">
+            Can't find the email? Check your Gmail Spam folder.
+          </p>
 
           <div className="mt-8 space-y-5">
             <div>

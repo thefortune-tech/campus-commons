@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { LogOut, MoreHorizontal, X } from "lucide-react";
 import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -220,7 +220,7 @@ export function DashboardLayout() {
           </div>
         )}
 
-        <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 border-t border-border bg-surface/95 px-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.04)] backdrop-blur-lg">
+        <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-1 overflow-x-auto overscroll-x-contain border-t border-border bg-surface/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_24px_rgba(0,0,0,0.04)] backdrop-blur-lg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {[
             navigation[0],
             navigation[1],
@@ -235,7 +235,7 @@ export function DashboardLayout() {
                 to={item.path}
                 end={item.path === "/"}
                 className={({ isActive }) =>
-                  `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-colors ${
+                  `flex min-h-12 min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition-colors ${
                     isActive ? "text-brand" : "text-muted"
                   }`
                 }
@@ -257,7 +257,7 @@ export function DashboardLayout() {
             onClick={() => setShowMoreMenu((previous) => !previous)}
             aria-expanded={showMoreMenu}
             aria-label="More navigation options"
-            className={`flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition-colors ${
+            className={`flex min-h-12 min-w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-semibold transition-colors ${
               showMoreMenu ||
               ["/payments", "/listings", "/notifications", "/settings"].includes(location.pathname)
                 ? "text-brand"
