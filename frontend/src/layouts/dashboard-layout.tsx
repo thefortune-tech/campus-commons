@@ -121,7 +121,7 @@ export function DashboardLayout() {
           </p>
           <Link
             to="/listings"
-            className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-brand-solid px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-solid-hover"
+            className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-brand-solid px-3 py-2.5 text-xs font-semibold !text-white transition-colors hover:bg-brand-solid-hover"
           >
             <Plus size={15} />
             Add a resource
@@ -299,7 +299,7 @@ export function DashboardLayout() {
             <Link
               to="/listings"
               onClick={() => setShowMobileMenu(false)}
-              className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-brand-solid px-3 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-brand-solid-hover"
+              className="mt-4 flex items-center justify-center gap-2 rounded-xl bg-brand-solid px-3 py-2.5 text-xs font-semibold !text-white transition-colors hover:bg-brand-solid-hover"
             >
               <Plus size={15} />
               Add a resource
